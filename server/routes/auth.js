@@ -26,10 +26,13 @@ const authResponse = (user) => ({
 });
 
 // POST /auth/register - inscription publique
-// Le rôle est TOUJOURS "visitor" : un admin crée les autres rôles via POST /user.
+// Il faut choisir une ferme :
+//   - { ..., farm_id: 2 }                       -> rejoint la ferme existante, rôle "user"
+//   - { ..., new_farm: { name, location } }     -> crée sa ferme, rôle "admin"
+// Le rôle est donc décidé par le serveur, jamais par le client.
 router.post("/register", async (req, res) => {
   try {
-    const { firstname, lastname, username, password } = req.body;
+    const { firstname, lastname, username, password, farm_id, new_farm } = req.body;
 
     if (!firstname || !lastname || !username || !password) {
       return res
@@ -42,13 +45,41 @@ router.post("/register", async (req, res) => {
         .json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` });
     }
 
+    const joining = farm_id !== undefined && farm_id !== null;
+    const creating = new_farm !== undefined && new_farm !== null;
+    if (joining === creating) {
+      return res.status(400).json({
+        error: "Choose a farm: send farm_id to join one, or new_farm { name, location } to create one",
+      });
+    }
+
+    let farm, role;
+    if (creating) {
+      const name = typeof new_farm.name === "string" ? new_farm.name.trim() : "";
+      const location = typeof new_farm.location === "string" ? new_farm.location.trim() : "";
+      if (!name || !location) {
+        return res.status(400).json({ error: "new_farm needs a name and a location" });
+      }
+      farm = { create: { name, location } }; // ferme créée en même temps que l'utilisateur
+      role = "admin";
+    } else {
+      const id = Number(farm_id);
+      if (!Number.isInteger(id)) {
+        return res.status(400).json({ error: "farm_id must be an integer" });
+      }
+      farm = { connect: { farm_id: id } };
+      role = "user";
+    }
+
+    // Une seule requête Prisma : si une étape échoue, ni la ferme ni l'utilisateur ne sont créés
     const user = await prisma.user.create({
       data: {
         firstname,
         lastname,
         username,
         password: await bcrypt.hash(password, SALT_ROUNDS),
-        role: "visitor",
+        role,
+        farm,
       },
       include,
     });
@@ -57,6 +88,9 @@ router.post("/register", async (req, res) => {
     console.error(err);
     if (err.code === "P2002") {
       return res.status(409).json({ error: "Username already exists" });
+    }
+    if (err.code === "P2025") {
+      return res.status(404).json({ error: "Farm not found" });
     }
     res.status(500).json({ error: "Failed to register" });
   }

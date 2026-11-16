@@ -1,0 +1,81 @@
+/* Page after login: header, farm name and calendar. Scoped under .fd so it cannot clash with style.css */
+.fd {
+  --bg: #f7f6f2; --surface: #ffffff; --text: #2c2c2a; --muted: #5f5e5a; --border: #d3d1c7;
+  --accent: #0f6e56; --accent-text: #ffffff; --accent-soft: #e1f5ee; --danger: #a32d2d; --danger-bg: #fcebeb;
+  width: 100%; min-width: min(1000px, calc(100vw - 4rem)); min-height: 100vh; background: var(--bg); color: var(--text); text-align: left;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  .fd {
+    --bg: #1b1b19; --surface: #262624; --text: #ecebe5; --muted: #a9a79e; --border: #403f3b;
+    --accent: #5dcaa5; --accent-text: #04342c; --accent-soft: #20332d; --danger: #f09595; --danger-bg: #3a2222;
+  }
+}
+.fd *, .fd *::before, .fd *::after { box-sizing: border-box; }
+.fd h1, .fd h2 { margin: 0; font-weight: 600; line-height: 1.2; }
+.fd :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fd .fd-muted { color: var(--muted); margin: 0; }
+
+/* header */
+.fd .fd-top {
+  display: flex; align-items: center; gap: 16px; max-width: 1000px; margin: 0 auto; padding: 14px 16px;
+}
+.fd .fd-brand, .fd .fd-brand:hover { text-decoration: none; color: var(--text); font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+.fd .fd-brand b { color: var(--accent); }
+.fd .fd-farm { color: var(--muted); padding-left: 16px; border-left: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.fd .fd-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+.fd .fd-btn {
+  font: inherit; font-size: 15px; cursor: pointer; padding: 8px 16px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+}
+.fd .fd-btn:hover { border-color: var(--accent); }
+.fd .fd-btn.fd-primary, .fd .fd-btn.fd-primary:hover { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+
+.fd .fd-menu { position: relative; }
+.fd .fd-menu-list {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; min-width: 160px; margin: 0; padding: 6px; list-style: none;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+.fd .fd-menu-list a {
+  display: block; padding: 8px 12px; border-radius: 6px; text-decoration: none; color: var(--text);
+}
+.fd .fd-menu-list a:hover { background: var(--accent-soft); color: var(--text); }
+
+/* content */
+.fd .fd-main { max-width: 1000px; margin: 0 auto; padding: 16px 16px 48px; }
+.fd .fd-hello { margin-bottom: 24px; }
+.fd .fd-hello h1 { font-size: clamp(26px, 4vw, 34px); margin-bottom: 4px; }
+.fd .fd-error { padding: 8px 12px; border-radius: 8px; color: var(--danger); background: var(--danger-bg); }
+
+/* calendar */
+.fd .fd-calendar { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+.fd .fd-cal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.fd .fd-cal-head h2 { font-size: 20px; }
+.fd .fd-weekdays, .fd .fd-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.fd .fd-weekdays { margin-bottom: 6px; font-size: 13px; color: var(--muted); text-align: center; }
+.fd .fd-grid { list-style: none; margin: 0; padding: 0; }
+.fd .fd-day {
+  min-height: 96px; padding: 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+  border: 1px solid var(--border); border-radius: 8px;
+}
+.fd .fd-day.fd-today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.fd .fd-date { font-size: 13px; color: var(--muted); }
+.fd .fd-date b { font-size: 15px; color: var(--text); }
+.fd .fd-weekday { display: none; }
+.fd .fd-badge { margin-left: 6px; padding: 0 6px; font-size: 11px; border-radius: 999px; background: var(--accent); color: var(--accent-text); }
+.fd .fd-chip {
+  padding: 2px 8px; font-size: 13px; border-radius: 999px; background: var(--accent-soft); color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* phone: one day per line */
+@media (max-width: 640px) {
+  .fd .fd-top { flex-wrap: wrap; }
+  .fd .fd-farm { display: none; }
+  .fd .fd-weekdays, .fd .fd-blank { display: none; }
+  .fd .fd-grid { grid-template-columns: 1fr; }
+  .fd .fd-day { min-height: 0; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .fd .fd-date { min-width: 120px; }
+  .fd .fd-weekday { display: inline; }
+}

@@ -18,12 +18,17 @@ app.use("/admin", express.static(path.join(__dirname, "public")));
 
 
 
-app.use("/auth", authRoutes); // public : register & login
+// Lecture publique (GET), écriture réservée aux utilisateurs connectés
+const publicRead = (req, res, next) =>
+  ["GET", "HEAD", "OPTIONS"].includes(req.method) ? next() : authenticate(req, res, next);
 
-app.use("/farm", authenticate, readOnlyForVisitors, farmRoutes);
-app.use("/cow", authenticate, readOnlyForVisitors, cowRoutes);
-app.use("/calving", authenticate, readOnlyForVisitors, calvingRoutes);
-app.use("/user", authenticate, authorize("admin"), userRoutes);
+app.use("/auth", authRoutes); // login et inscription : publics
+
+app.use("/farm", publicRead, readOnlyForVisitors, farmRoutes);
+app.use("/cow", publicRead, readOnlyForVisitors, cowRoutes);
+app.use("/calving", publicRead, readOnlyForVisitors, calvingRoutes);
+
+app.use("/user", authenticate, authorize("admin"), userRoutes); 
 
 
 
