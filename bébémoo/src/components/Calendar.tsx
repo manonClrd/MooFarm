@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { Calving } from "../api";
 
 const DAYS = 14; // two weeks, starting today
@@ -51,9 +52,9 @@ export default function Calendar({ calvings }: { calvings: Calving[] }) {
                 {i === 0 && <span className="fd-badge">Today</span>}
               </div>
               {items.map((c) => (
-                <span key={c.calving_id} className="fd-chip" title={`${c.cow.tag} - ${c.state}`}>
+                <Link key={c.calving_id} to={`/calvings/${c.calving_id}`} className="fd-chip" title={`${c.cow.tag} - ${c.state}`}>
                   {c.cow.tag}
-                </span>
+                </Link>
               ))}
             </li>
           );

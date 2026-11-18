@@ -11,7 +11,7 @@ export type Calving = {
   state: string;
   cow: { cow_id: number; tag: string };
   bull: { cow_id: number; tag: string } | null;
-  calf: { cow_id: number; tag: string } | null;
+  calf: { cow_id: number; tag: string; sex?: string; birth_date?: string | null } | null;
 };
 
 // thrown when the token is missing, expired or refused
@@ -65,3 +65,6 @@ export const getCow = (cowId: number) => get<Cow>(`/cow/${cowId}`);
 
 // the calvings of one cow (as the mother)
 export const getCowCalvings = (cowId: number) => get<Calving[]>(`/calving?cow_id=${cowId}`);
+
+// one calving, with its cow, bull and calf
+export const getCalving = (calvingId: number) => get<Calving>(`/calving/${calvingId}`);

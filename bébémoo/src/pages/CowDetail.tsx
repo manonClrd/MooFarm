@@ -131,7 +131,9 @@ export default function CowDetail() {
                     <tbody>
                       {shown.calvings.map((c) => (
                         <tr key={c.calving_id}>
-                          <td>{formatDate(c.start_date)}</td>
+                          <td>
+                            <Link to={`/calvings/${c.calving_id}`}>{formatDate(c.start_date)}</Link>
+                          </td>
                           <td>{c.state}</td>
                           <td>{c.bull ? <CowLink cow={c.bull} /> : <span className="fd-muted">-</span>}</td>
                           <td>{c.calf ? <CowLink cow={c.calf} /> : <span className="fd-muted">-</span>}</td>

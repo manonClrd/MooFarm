@@ -64,10 +64,11 @@
 .fd .fd-date b { font-size: 15px; color: var(--text); }
 .fd .fd-weekday { display: none; }
 .fd .fd-badge { margin-left: 6px; padding: 0 6px; font-size: 11px; border-radius: 999px; background: var(--accent); color: var(--accent-text); }
-.fd .fd-chip {
-  padding: 2px 8px; font-size: 13px; border-radius: 999px; background: var(--accent-soft); color: var(--text);
+.fd .fd-chip, .fd .fd-chip:hover {
+  text-decoration: none; padding: 2px 8px; font-size: 13px; border-radius: 999px; background: var(--accent-soft); color: var(--text);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.fd a.fd-chip:hover { outline: 1px solid var(--accent); }
 
 /* phone: one day per line */
 @media (max-width: 640px) {

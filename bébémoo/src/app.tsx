@@ -5,7 +5,8 @@ import Signin from "./pages/Sign-in";
 import Dashboard from "./pages/Dashboard";
 import Cows from "./pages/Cow";
 import CowDetail from "./pages/CowDetail";
-// import Research from "./pages/Research"; // calvings page, to come
+import Calvings from "./pages/Calving";
+import CalvingDetail from "./pages/CalvingDetail";
 
 function App() {
   return (
@@ -18,7 +19,8 @@ function App() {
         <Route path="/cows" element={<Cows />} />
         <Route path="/cows/:id" element={<CowDetail />} />
         <Route path="/cows/:id/calvings" element={<CowDetail />} />
-        {/* <Route path="/calvings" element={<Research />} /> */}
+        <Route path="/calvings" element={<Calvings />} />
+        <Route path="/calvings/:id" element={<CalvingDetail />} />
       </Routes>
     </BrowserRouter>
   );

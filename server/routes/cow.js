@@ -32,7 +32,21 @@ const handleError = (err, res, action) => {
 };
 
 
-
+// GET /cow/:id - une vache précise
+router.get("/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: "Invalid cow id" });
+    }
+    const cow = await prisma.cow.findUnique({ where: { cow_id: id } });
+    if (!cow) return res.status(404).json({ error: "Cow not found" });
+    res.json(cow);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch cow" });
+  }
+});
 
 // GET /cow - liste toutes les vaches, avec leur ferme
 // Filtres : /cow?farm_id=1  ou  /cow?farm_name=Germeau

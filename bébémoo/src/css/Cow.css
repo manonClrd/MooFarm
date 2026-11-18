@@ -42,3 +42,11 @@
   .fd .fd-row { flex-wrap: wrap; }
   .fd .fd-row-born { margin-left: 0; width: 100%; }
 }
+
+/* calvings list filters */
+.fd .fd-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.fd .fd-filters .fd-search { margin-bottom: 0; flex: 1 1 240px; }
+.fd .fd-select {
+  font: inherit; font-size: 16px; color: var(--text); padding: 10px 12px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+}
