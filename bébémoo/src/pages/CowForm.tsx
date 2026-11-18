@@ -4,7 +4,7 @@ import FarmHeader from "../components/FarmHeader";
 import { getToken } from "../Auth";
 import { createCow, getCow, getFarmCows, updateCow, type Cow } from "../api";
 import { useMe } from "../useMe";
-import "../css/Cows.css";
+import "../css/Cow.css";
 
 // Add a cow (/cows/new) or modify one (/cows/:id/edit).
 export default function CowForm() {

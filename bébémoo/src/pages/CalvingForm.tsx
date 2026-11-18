@@ -5,7 +5,7 @@ import { getToken } from "../Auth";
 import { createCalving, getCalving, getFarmCows, updateCalving, type Cow } from "../api";
 import { useMe } from "../useMe";
 import { addDays, formatDate, GESTATION_DAYS } from "../dateFormat";
-import "../css/Cows.css";
+import "../css/Cow.css";
 
 const STATES = ["pregnant", "done", "aborted"]; // change this list if you use other states
 

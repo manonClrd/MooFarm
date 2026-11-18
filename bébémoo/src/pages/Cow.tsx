@@ -5,7 +5,7 @@ import { getToken } from "../Auth";
 import { getFarmCows, type Cow } from "../api";
 import { useMe } from "../useMe";
 import { formatDate } from "../dateFormat";
-import "../css/Cows.css";
+import "../css/Cow.css";
 
 // List of the cows of the farm of the user. Each cow opens its page.
 export default function Cows() {

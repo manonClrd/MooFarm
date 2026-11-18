@@ -5,7 +5,7 @@ import { getToken } from "../Auth";
 import { deleteCow, getCow, getCowCalvings, type Calving, type Cow } from "../api";
 import { useMe } from "../useMe";
 import { calvingDate, formatDate } from "../dateFormat";
-import "../css/Cows.css";
+import "../css/Cow.css";
 
 type Details = { cow: Cow; mother: Cow | null; father: Cow | null; calvings: Calving[] };
 

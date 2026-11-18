@@ -5,7 +5,7 @@ import { getToken } from "../Auth";
 import { deleteCalving, getCalving, type Calving } from "../api";
 import { useMe } from "../useMe";
 import { formatDate } from "../dateFormat";
-import "../css/Cows.css";
+import "../css/Cow.css";
 
 function CowLink({ cow }: { cow: { cow_id: number; tag: string } | null }) {
   return cow ? <Link to={`/cows/${cow.cow_id}`}>{cow.tag}</Link> : <span className="fd-muted">Not recorded</span>;

@@ -5,7 +5,7 @@ import { getToken } from "../Auth";
 import { getFarmCalvings, type Calving } from "../api";
 import { useMe } from "../useMe";
 import { calvingDate, formatDate } from "../dateFormat";
-import "../css/Cows.css";
+import "../css/Cow.css";
 
 // List of the calvings of the farm of the user. Each calving opens its page.
 export default function Calvings() {
