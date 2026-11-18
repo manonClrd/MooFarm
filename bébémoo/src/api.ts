@@ -46,3 +46,22 @@ export const getMe = () => get<Me>("/auth/me");
 
 // every calving of the cows of one farm
 export const getFarmCalvings = (farmId: number) => get<Calving[]>(`/calving?farm_id=${farmId}`);
+
+export type Cow = {
+  cow_id: number;
+  farm_id: number;
+  tag: string;
+  birth_date: string | null;
+  sex: "F" | "M" | string;
+  mother_id: number | null;
+  father_id: number | null;
+};
+
+// the cows of one farm
+export const getFarmCows = (farmId: number) => get<Cow[]>(`/cow?farm_id=${farmId}`);
+
+// one cow
+export const getCow = (cowId: number) => get<Cow>(`/cow/${cowId}`);
+
+// the calvings of one cow (as the mother)
+export const getCowCalvings = (cowId: number) => get<Calving[]>(`/calving?cow_id=${cowId}`);

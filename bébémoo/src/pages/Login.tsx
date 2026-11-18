@@ -58,7 +58,7 @@ export default function Login() {
         </button>
 
         <p className="af-switch">
-          No account yet? <Link to="/signup">Sign up</Link>
+          No account yet? <Link to="/signin">Sign in</Link>
         </p>
       </form>
     </AuthLayout>

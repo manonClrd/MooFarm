@@ -3,9 +3,9 @@ import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Signin from "./pages/Sign-in";
 import Dashboard from "./pages/Dashboard";
-// Uncomment these lines as you finish each page:
-// import Cow from "./pages/Cow";
-// import Research from "./pages/Research";
+import Cows from "./pages/Cow";
+import CowDetail from "./pages/CowDetail";
+// import Research from "./pages/Research"; // calvings page, to come
 
 function App() {
   return (
@@ -13,9 +13,11 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signin />} />
+        <Route path="/signin" element={<Signin />} />
         <Route path="/dashboard" element={<Dashboard />} />
-        {/* <Route path="/cows" element={<Cow />} /> */}
+        <Route path="/cows" element={<Cows />} />
+        <Route path="/cows/:id" element={<CowDetail />} />
+        <Route path="/cows/:id/calvings" element={<CowDetail />} />
         {/* <Route path="/calvings" element={<Research />} /> */}
       </Routes>
     </BrowserRouter>

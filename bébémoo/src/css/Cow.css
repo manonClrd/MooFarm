@@ -1,0 +1,44 @@
+/* Cows pages. They use the .fd frame and palette of Dashboard.css, so everything is scoped under .fd */
+.fd .fd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.fd .fd-back { display: inline-block; margin-bottom: 16px; color: var(--accent); text-decoration: none; font-size: 15px; }
+.fd .fd-back:hover { text-decoration: underline; }
+
+.fd .fd-search {
+  width: 100%; max-width: 420px; margin-bottom: 16px; font: inherit; font-size: 16px; color: var(--text);
+  padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+}
+
+.fd .fd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fd .fd-row, .fd .fd-row:hover {
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px; text-decoration: none; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+}
+.fd .fd-row:hover { border-color: var(--accent); }
+.fd .fd-row-tag { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd .fd-row-born { margin-left: auto; font-size: 14px; white-space: nowrap; }
+
+.fd .fd-pill { padding: 1px 10px; font-size: 13px; border-radius: 999px; background: var(--accent-soft); color: var(--text); white-space: nowrap; }
+
+.fd .fd-sheet { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+.fd .fd-sheet + .fd-sheet { margin-top: 16px; }
+.fd .fd-sheet-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+.fd .fd-sheet-head h1 { font-size: clamp(26px, 4vw, 34px); overflow-wrap: anywhere; }
+.fd .fd-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0; }
+.fd .fd-facts > div { background: var(--accent-soft); border-radius: 10px; padding: 12px 16px; }
+.fd .fd-facts dt { font-size: 13px; color: var(--muted); }
+.fd .fd-facts dd { margin: 2px 0 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.fd .fd-facts a { color: var(--accent); text-decoration: underline; }
+.fd .fd-count { font-size: 24px; }
+
+.fd .fd-calvings h2 { font-size: 20px; margin-bottom: 12px; }
+.fd .fd-table-wrap { overflow-x: auto; }
+.fd .fd-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.fd .fd-table th { text-align: left; font-weight: 600; font-size: 13px; color: var(--muted); padding: 6px 12px 6px 0; border-bottom: 1px solid var(--border); }
+.fd .fd-table td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.fd .fd-table tr:last-child td { border-bottom: 0; }
+.fd .fd-table a { color: var(--accent); text-decoration: underline; }
+
+@media (max-width: 520px) {
+  .fd .fd-row { flex-wrap: wrap; }
+  .fd .fd-row-born { margin-left: 0; width: 100%; }
+}

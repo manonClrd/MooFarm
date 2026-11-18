@@ -8,7 +8,7 @@ const API_URL = "http://localhost:3000";
 
 // Where the two buttons at the top right lead (change them if your routes are named differently)
 const LOGIN_PATH = "/login";
-const SIGNUP_PATH = "/signup";
+const SIGNIN_PATH = "/signin";
 
 type Farm = { farm_id: number; name: string; location: string };
 type FarmMember = { user_id: number; firstname: string; lastname: string };
@@ -170,8 +170,8 @@ export default function Home() {
               <Link className="mf-btn" to={LOGIN_PATH}>
                 Log in
               </Link>
-              <Link className="mf-btn mf-primary" to={SIGNUP_PATH}>
-                Sign up
+              <Link className="mf-btn mf-primary" to={SIGNIN_PATH}>
+                Sign in
               </Link>
             </>
           )}
