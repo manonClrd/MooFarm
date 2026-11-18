@@ -68,3 +68,54 @@ export const getCowCalvings = (cowId: number) => get<Calving[]>(`/calving?cow_id
 
 // one calving, with its cow, bull and calf
 export const getCalving = (calvingId: number) => get<Calving>(`/calving/${calvingId}`);
+
+// ---- writes (add / modify / delete) ----
+
+async function send<T>(method: "POST" | "PATCH" | "DELETE", path: string, body?: object): Promise<T> {
+  const token = getToken();
+  if (!token) throw new SessionExpired();
+  let res: Response;
+  try {
+    res = await fetch(API_URL + path, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error("Cannot reach the server. Is it running?");
+  }
+  if (res.status === 401) {
+    logout();
+    throw new SessionExpired();
+  }
+  if (res.status === 204) return undefined as T;
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new Error((data as { error?: string } | null)?.error ?? `Request failed (${res.status})`);
+  }
+  return data as T;
+}
+
+export type CowInput = {
+  farm_id: number;
+  tag: string;
+  sex: string;
+  birth_date: string; // "2024-03-15"
+  mother_id: number | null;
+  father_id: number | null;
+};
+export const createCow = (data: CowInput) => send<Cow>("POST", "/cow", data);
+export const updateCow = (cowId: number, data: CowInput) => send<Cow>("PATCH", `/cow/${cowId}`, data);
+export const deleteCow = (cowId: number) => send<void>("DELETE", `/cow/${cowId}`);
+
+// end_date is not sent: the server computes it (start_date + 275 days)
+export type CalvingInput = {
+  cow_id: number;
+  bull_id: number | null;
+  calf_id: number | null;
+  start_date: string; // start of the gestation, "2026-03-01"
+  state: string;
+};
+export const createCalving = (data: CalvingInput) => send<Calving>("POST", "/calving", data);
+export const updateCalving = (calvingId: number, data: CalvingInput) => send<Calving>("PATCH", `/calving/${calvingId}`, data);
+export const deleteCalving = (calvingId: number) => send<void>("DELETE", `/calving/${calvingId}`);

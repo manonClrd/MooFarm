@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import type { Calving } from "../api";
+import { calvingDate } from "../dateFormat";
 
 const DAYS = 14; // two weeks, starting today
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -12,10 +13,10 @@ export default function Calendar({ calvings }: { calvings: Calving[] }) {
   const now = new Date();
   const days = Array.from({ length: DAYS }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
 
-  // calvings grouped by day. start_date is stored at midnight UTC, so its date part is the day itself.
+  // calvings grouped by calving date. Dates are stored at midnight UTC, so the date part is the day itself.
   const byDay = new Map<string, Calving[]>();
   for (const calving of calvings) {
-    const key = calving.start_date.slice(0, 10);
+    const key = calvingDate(calving).slice(0, 10);
     byDay.set(key, [...(byDay.get(key) ?? []), calving]);
   }
 

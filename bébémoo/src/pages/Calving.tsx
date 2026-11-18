@@ -4,8 +4,8 @@ import FarmHeader from "../components/FarmHeader";
 import { getToken } from "../Auth";
 import { getFarmCalvings, type Calving } from "../api";
 import { useMe } from "../useMe";
-import { formatDate } from "../dateFormat";
-import "../css/Cow.css";
+import { calvingDate, formatDate } from "../dateFormat";
+import "../css/Cows.css";
 
 // List of the calvings of the farm of the user. Each calving opens its page.
 export default function Calvings() {
@@ -23,7 +23,7 @@ export default function Calvings() {
     getFarmCalvings(farmId)
       .then((list) => {
         // most recent first
-        if (!cancelled) setCalvings([...list].sort((a, b) => b.start_date.localeCompare(a.start_date)));
+        if (!cancelled) setCalvings([...list].sort((a, b) => calvingDate(b).localeCompare(calvingDate(a))));
       })
       .catch((err: Error) => {
         if (!cancelled) setCalvingsError(err.message);
@@ -45,9 +45,16 @@ export default function Calvings() {
       <FarmHeader farmName={me?.farm?.name} />
 
       <main className="fd-main">
-        <div className="fd-hello">
-          <h1>Calvings</h1>
-          <p className="fd-muted">{calvings ? `${calvings.length} in ${me?.farm?.name ?? "your farm"}` : " "}</p>
+        <div className="fd-titlebar">
+          <div className="fd-hello">
+            <h1>Calvings</h1>
+            <p className="fd-muted">{calvings ? `${calvings.length} in ${me?.farm?.name ?? "your farm"}` : " "}</p>
+          </div>
+          {me && me.farm && me.role !== "visitor" && (
+            <Link className="fd-btn fd-primary" to="/calvings/new">
+              Add a calving
+            </Link>
+          )}
         </div>
 
         {error && (
@@ -95,7 +102,7 @@ export default function Calvings() {
                     <Link className="fd-row" to={`/calvings/${c.calving_id}`}>
                       <span className="fd-row-tag">{c.cow.tag}</span>
                       <span className="fd-pill">{c.state}</span>
-                      <span className="fd-muted fd-row-born">{formatDate(c.start_date)}</span>
+                      <span className="fd-muted fd-row-born">{formatDate(calvingDate(c))}</span>
                     </Link>
                   </li>
                 ))}

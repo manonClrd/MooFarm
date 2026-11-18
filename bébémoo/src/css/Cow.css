@@ -50,3 +50,24 @@
   font: inherit; font-size: 16px; color: var(--text); padding: 10px 12px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
 }
+
+/* buttons next to titles, forms */
+.fd a.fd-btn, .fd a.fd-btn:hover { display: inline-block; text-decoration: none; color: var(--text); }
+.fd a.fd-btn.fd-primary, .fd a.fd-btn.fd-primary:hover { color: var(--accent-text); }
+.fd .fd-btn.fd-danger { color: var(--danger); }
+.fd .fd-btn.fd-danger:hover { border-color: var(--danger); }
+.fd .fd-btn:disabled { opacity: 0.6; cursor: default; }
+.fd .fd-titlebar { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+.fd .fd-titlebar .fd-hello { margin-bottom: 0; }
+.fd .fd-sheet-actions { margin-left: auto; display: flex; gap: 8px; }
+.fd .fd-form { display: grid; gap: 4px; max-width: 560px; }
+.fd .fd-form h1 { font-size: 24px; margin-bottom: 8px; }
+.fd .fd-form label { display: block; margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
+.fd .fd-form input, .fd .fd-form select {
+  width: 100%; font: inherit; font-size: 16px; color: var(--text); padding: 10px 12px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+}
+.fd .fd-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fd .fd-form-actions { display: flex; gap: 8px; margin-top: 18px; }
+.fd .fd-calc { margin: 12px 0 0; }
+@media (max-width: 520px) { .fd .fd-form-row { grid-template-columns: 1fr; } }

@@ -24,6 +24,10 @@ const toDate = (value) => {
 
 const isInvalidDate = (d) => d instanceof Date && isNaN(d.getTime());
 
+// start_date = début de la gestation, end_date = date du vêlage, calculée par le serveur
+const GESTATION_DAYS = 275;
+const addDays = (date, days) => new Date(date.getTime() + days * 24 * 60 * 60 * 1000);
+
 // Gestion commune des erreurs Prisma
 const handleError = (err, res, action) => {
   console.error(err);
@@ -82,17 +86,17 @@ router.get("/:id", async (req, res) => {
 // POST /calving - créer un vêlage
 router.post("/", async (req, res) => {
   try {
-    const { cow_id, bull_id, calf_id, start_date, end_date, state } = req.body;
+    const { cow_id, bull_id, calf_id, start_date, state } = req.body; // end_date est ignoré : calculé ci-dessous
 
     if (!cow_id || !start_date || !state) {
       return res.status(400).json({ error: "Missing required fields: cow_id, start_date, state" });
     }
 
     const start = toDate(start_date);
-    const end = toDate(end_date);
-    if (isInvalidDate(start) || isInvalidDate(end)) {
+    if (isInvalidDate(start)) {
       return res.status(400).json({ error: "Invalid date format" });
     }
+    const end = addDays(start, GESTATION_DAYS);
 
     const calving = await prisma.calving.create({
       data: {
@@ -153,10 +157,10 @@ router.post("/bulk", async (req, res) => {
 
 // PUT /calving/:id - remplacement COMPLET
 // Champs obligatoires : cow_id, start_date, state
-// Champs optionnels absents (bull_id, calf_id, end_date) => remis à null
+// Champs optionnels absents (bull_id, calf_id) => remis à null. end_date est calculé (start_date + 275 jours).
 router.put("/:id", async (req, res) => {
   try {
-    const { cow_id, bull_id, calf_id, start_date, end_date, state } = req.body;
+    const { cow_id, bull_id, calf_id, start_date, state } = req.body; // end_date est ignoré : calculé ci-dessous
 
     if (!cow_id || !start_date || !state) {
       return res
@@ -165,10 +169,10 @@ router.put("/:id", async (req, res) => {
     }
 
     const start = toDate(start_date);
-    const end = toDate(end_date);
-    if (isInvalidDate(start) || isInvalidDate(end)) {
+    if (isInvalidDate(start)) {
       return res.status(400).json({ error: "Invalid date format" });
     }
+    const end = addDays(start, GESTATION_DAYS);
 
     const calving = await prisma.calving.update({
       where: { calving_id: Number(req.params.id) },
@@ -178,7 +182,7 @@ router.put("/:id", async (req, res) => {
         state,
         bull_id: bull_id ?? null,
         calf_id: calf_id ?? null,
-        end_date: end ?? null,
+        end_date: end,
       },
       include,
     });
@@ -190,10 +194,10 @@ router.put("/:id", async (req, res) => {
 
 // PATCH /calving/:id - modification PARTIELLE
 // Seuls les champs envoyés changent. Un champ absent garde sa valeur.
-// Envoyer explicitement null efface bull_id, calf_id ou end_date.
+// Envoyer explicitement null efface bull_id ou calf_id. end_date est calculé (start_date + 275 jours).
 router.patch("/:id", async (req, res) => {
   try {
-    const { cow_id, bull_id, calf_id, start_date, end_date, state } = req.body;
+    const { cow_id, bull_id, calf_id, start_date, state } = req.body; // end_date est ignoré : recalculé si start_date change
 
     // Les champs obligatoires ne peuvent pas être mis à null
     if (cow_id === null || start_date === null || state === null) {
@@ -201,10 +205,11 @@ router.patch("/:id", async (req, res) => {
     }
 
     const start = toDate(start_date);
-    const end = toDate(end_date);
-    if (isInvalidDate(start) || isInvalidDate(end)) {
+    if (isInvalidDate(start)) {
       return res.status(400).json({ error: "Invalid date format" });
     }
+    // la date de vêlage suit la date de début de gestation
+    const end = start ? addDays(start, GESTATION_DAYS) : undefined;
 
     const calving = await prisma.calving.update({
       where: { calving_id: Number(req.params.id) },

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import FarmHeader from "../components/FarmHeader";
 import { getToken } from "../Auth";
-import { getCalving, type Calving } from "../api";
+import { deleteCalving, getCalving, type Calving } from "../api";
 import { useMe } from "../useMe";
 import { formatDate } from "../dateFormat";
-import "../css/Cow.css";
+import "../css/Cows.css";
 
 function CowLink({ cow }: { cow: { cow_id: number; tag: string } | null }) {
   return cow ? <Link to={`/cows/${cow.cow_id}`}>{cow.tag}</Link> : <span className="fd-muted">Not recorded</span>;
@@ -16,10 +16,12 @@ export default function CalvingDetail() {
   const loggedIn = getToken() !== null;
   const { id } = useParams();
   const { me } = useMe();
+  const navigate = useNavigate();
   const calvingId = Number(id);
 
   const [calving, setCalving] = useState<Calving | null>(null);
   const [failure, setFailure] = useState<{ id: number; message: string } | null>(null);
+  const [actionError, setActionError] = useState("");
 
   useEffect(() => {
     if (!loggedIn || !Number.isInteger(calvingId)) return;
@@ -40,6 +42,16 @@ export default function CalvingDetail() {
 
   const shown = calving && calving.calving_id === calvingId ? calving : null; // ignore the previous one while loading
   const error = !Number.isInteger(calvingId) ? "Invalid calving" : failure && failure.id === calvingId ? failure.message : "";
+
+  const handleDelete = async () => {
+    if (!shown || !window.confirm("Delete this calving? This cannot be undone.")) return;
+    try {
+      await deleteCalving(calvingId);
+      navigate("/calvings");
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Something went wrong");
+    }
+  };
 
   return (
     <div className="fd">
@@ -62,7 +74,23 @@ export default function CalvingDetail() {
             <div className="fd-sheet-head">
               <h1>Calving of {shown.cow.tag}</h1>
               <span className="fd-pill">{shown.state}</span>
+              {me && me.role !== "visitor" && (
+                <div className="fd-sheet-actions">
+                  <Link className="fd-btn" to={`/calvings/${calvingId}/edit`}>
+                    Edit
+                  </Link>
+                  <button type="button" className="fd-btn fd-danger" onClick={handleDelete}>
+                    Delete
+                  </button>
+                </div>
+              )}
             </div>
+
+            {actionError && (
+              <p className="fd-error" role="alert">
+                {actionError}
+              </p>
+            )}
 
             <dl className="fd-facts">
               <div>
@@ -96,12 +124,12 @@ export default function CalvingDetail() {
                 </>
               )}
               <div>
-                <dt>Start date</dt>
+                <dt>Gestation start</dt>
                 <dd>{formatDate(shown.start_date)}</dd>
               </div>
               <div>
-                <dt>End date</dt>
-                <dd>{shown.end_date ? formatDate(shown.end_date) : <span className="fd-muted">Not finished</span>}</dd>
+                <dt>Calving date</dt>
+                <dd>{shown.end_date ? formatDate(shown.end_date) : <span className="fd-muted">Not set</span>}</dd>
               </div>
               <div>
                 <dt>State</dt>

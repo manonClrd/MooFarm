@@ -5,10 +5,10 @@ import { getToken } from "../Auth";
 import { getFarmCows, type Cow } from "../api";
 import { useMe } from "../useMe";
 import { formatDate } from "../dateFormat";
-import "../css/Cow.css";
+import "../css/Cows.css";
 
 // List of the cows of the farm of the user. Each cow opens its page.
-export default function Cow() {
+export default function Cows() {
   const loggedIn = getToken() !== null;
   const { me, error: meError } = useMe();
   const [cows, setCows] = useState<Cow[] | null>(null);
@@ -41,9 +41,16 @@ export default function Cow() {
       <FarmHeader farmName={me?.farm?.name} />
 
       <main className="fd-main">
-        <div className="fd-hello">
-          <h1>Cows</h1>
-          <p className="fd-muted">{cows ? `${cows.length} in ${me?.farm?.name ?? "your farm"}` : " "}</p>
+        <div className="fd-titlebar">
+          <div className="fd-hello">
+            <h1>Cows</h1>
+            <p className="fd-muted">{cows ? `${cows.length} in ${me?.farm?.name ?? "your farm"}` : " "}</p>
+          </div>
+          {me && me.farm && me.role !== "visitor" && (
+            <Link className="fd-btn fd-primary" to="/cows/new">
+              Add a cow
+            </Link>
+          )}
         </div>
 
         {error && (

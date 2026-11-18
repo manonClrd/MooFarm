@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import FarmHeader from "../components/FarmHeader";
 import { getToken } from "../Auth";
-import { getCow, getCowCalvings, type Calving, type Cow } from "../api";
+import { deleteCow, getCow, getCowCalvings, type Calving, type Cow } from "../api";
 import { useMe } from "../useMe";
-import { formatDate } from "../dateFormat";
-import "../css/Cow.css";
+import { calvingDate, formatDate } from "../dateFormat";
+import "../css/Cows.css";
 
 type Details = { cow: Cow; mother: Cow | null; father: Cow | null; calvings: Calving[] };
 
@@ -21,11 +21,13 @@ export default function CowDetail() {
   const loggedIn = getToken() !== null;
   const { id } = useParams();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { me } = useMe();
   const cowId = Number(id);
 
   const [details, setDetails] = useState<Details | null>(null);
   const [failure, setFailure] = useState<{ id: number; message: string } | null>(null);
+  const [actionError, setActionError] = useState("");
 
   useEffect(() => {
     if (!loggedIn || !Number.isInteger(cowId)) return;
@@ -53,6 +55,16 @@ export default function CowDetail() {
   const error = !Number.isInteger(cowId) ? "Invalid cow" : failure && failure.id === cowId ? failure.message : "";
   const calvingsOpen = pathname.endsWith("/calvings");
 
+  const handleDelete = async () => {
+    if (!shown || !window.confirm(`Delete the cow ${shown.cow.tag}? This cannot be undone.`)) return;
+    try {
+      await deleteCow(cowId);
+      navigate("/cows");
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Something went wrong");
+    }
+  };
+
   return (
     <div className="fd">
       <FarmHeader farmName={me?.farm?.name} />
@@ -77,7 +89,23 @@ export default function CowDetail() {
                 <span className="fd-pill">
                   {shown.cow.sex === "F" ? "Female" : shown.cow.sex === "M" ? "Male" : shown.cow.sex}
                 </span>
+                {me && me.role !== "visitor" && (
+                  <div className="fd-sheet-actions">
+                    <Link className="fd-btn" to={`/cows/${cowId}/edit`}>
+                      Edit
+                    </Link>
+                    <button type="button" className="fd-btn fd-danger" onClick={handleDelete}>
+                      Delete
+                    </button>
+                  </div>
+                )}
               </div>
+
+              {actionError && (
+                <p className="fd-error" role="alert">
+                  {actionError}
+                </p>
+              )}
 
               <dl className="fd-facts">
                 <div>
@@ -122,7 +150,7 @@ export default function CowDetail() {
                   <table className="fd-table">
                     <thead>
                       <tr>
-                        <th>Date</th>
+                        <th>Calving date</th>
                         <th>State</th>
                         <th>Bull</th>
                         <th>Calf</th>
@@ -132,7 +160,7 @@ export default function CowDetail() {
                       {shown.calvings.map((c) => (
                         <tr key={c.calving_id}>
                           <td>
-                            <Link to={`/calvings/${c.calving_id}`}>{formatDate(c.start_date)}</Link>
+                            <Link to={`/calvings/${c.calving_id}`}>{formatDate(calvingDate(c))}</Link>
                           </td>
                           <td>{c.state}</td>
                           <td>{c.bull ? <CowLink cow={c.bull} /> : <span className="fd-muted">-</span>}</td>
