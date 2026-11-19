@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import FarmHeader from "../components/FarmHeader";
 import { getToken } from "../Auth";
-import { createCow, getCow, getFarmCows, updateCow, type Cow } from "../api";
+import { COW_STATUS_LABEL, createCow, getCow, getFarmCows, updateCow, type Cow } from "../api";
 import { useMe } from "../useMe";
 import "../css/Cow.css";
 
@@ -20,6 +20,7 @@ export default function CowForm() {
   const [tag, setTag] = useState("");
   const [sex, setSex] = useState("F");
   const [birth, setBirth] = useState("");
+  const [status, setStatus] = useState("on_farm");
   const [motherId, setMotherId] = useState("");
   const [fatherId, setFatherId] = useState("");
   const [error, setError] = useState("");
@@ -38,6 +39,7 @@ export default function CowForm() {
           setTag(cow.tag);
           setSex(cow.sex);
           setBirth(cow.birth_date ? cow.birth_date.slice(0, 10) : "");
+          setStatus(cow.status ?? "on_farm");
           setMotherId(cow.mother_id === null ? "" : String(cow.mother_id));
           setFatherId(cow.father_id === null ? "" : String(cow.father_id));
         }
@@ -67,6 +69,7 @@ export default function CowForm() {
       tag: tag.trim(),
       sex,
       birth_date: birth,
+      status,
       mother_id: motherId ? Number(motherId) : null,
       father_id: fatherId ? Number(fatherId) : null,
     };
@@ -119,6 +122,15 @@ export default function CowForm() {
                 <input id="birth" type="date" value={birth} onChange={(e) => setBirth(e.target.value)} required />
               </div>
             </div>
+
+            <label htmlFor="status">Status</label>
+            <select id="status" value={status} onChange={(e) => setStatus(e.target.value)}>
+              {Object.entries(COW_STATUS_LABEL).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
 
             <label htmlFor="mother">Mother (optional)</label>
             <select id="mother" value={motherId} onChange={(e) => setMotherId(e.target.value)}>

@@ -55,7 +55,10 @@ export type Cow = {
   sex: "F" | "M" | string;
   mother_id: number | null;
   father_id: number | null;
+  status: "on_farm" | "sold" | string; // "on_farm" or "sold"
 };
+
+export const COW_STATUS_LABEL: Record<string, string> = { on_farm: "On the farm", sold: "Sold" };
 
 // the cows of one farm
 export const getFarmCows = (farmId: number) => get<Cow[]>(`/cow?farm_id=${farmId}`);
@@ -103,6 +106,7 @@ export type CowInput = {
   birth_date: string; // "2024-03-15"
   mother_id: number | null;
   father_id: number | null;
+  status: string; // "on_farm" or "sold"
 };
 export const createCow = (data: CowInput) => send<Cow>("POST", "/cow", data);
 export const updateCow = (cowId: number, data: CowInput) => send<Cow>("PATCH", `/cow/${cowId}`, data);

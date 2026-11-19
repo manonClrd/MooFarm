@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import FarmHeader from "../components/FarmHeader";
 import { getToken } from "../Auth";
-import { deleteCow, getCow, getCowCalvings, type Calving, type Cow } from "../api";
+import { COW_STATUS_LABEL, deleteCow, getCow, getCowCalvings, type Calving, type Cow } from "../api";
 import { useMe } from "../useMe";
 import { calvingDate, formatDate } from "../dateFormat";
 import "../css/Cow.css";
@@ -89,6 +89,10 @@ export default function CowDetail() {
                 <span className="fd-pill">
                   {shown.cow.sex === "F" ? "Female" : shown.cow.sex === "M" ? "Male" : shown.cow.sex}
                 </span>
+                {shown.cow.status === "sold" && <span className="fd-pill fd-pill-sold">Sold</span>}
+                {shown.cow.status !== "sold" && shown.calvings.some((c) => c.state === "pregnant") && (
+                  <span className="fd-pill fd-pill-pregnant">Pregnant</span>
+                )}
                 {me && me.role !== "visitor" && (
                   <div className="fd-sheet-actions">
                     <Link className="fd-btn" to={`/cows/${cowId}/edit`}>
@@ -123,6 +127,10 @@ export default function CowDetail() {
                 <div>
                   <dt>Father</dt>
                   <dd>{shown.cow.father_id === null ? <span className="fd-muted">Not recorded</span> : <CowLink cow={shown.father} />}</dd>
+                </div>
+                <div>
+                  <dt>Status</dt>
+                  <dd>{COW_STATUS_LABEL[shown.cow.status] ?? "On the farm"}</dd>
                 </div>
                 <div>
                   <dt>Calvings</dt>

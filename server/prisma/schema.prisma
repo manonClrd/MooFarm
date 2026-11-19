@@ -59,6 +59,8 @@ model Cow {
 
   calvings_as_bull Calving[] @relation("CowFatherCalving")
 
+  status String @default("on_farm") // "on_farm" ou "sold"
+
   @@map("cow")
 }
 

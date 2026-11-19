@@ -71,3 +71,7 @@
 .fd .fd-form-actions { display: flex; gap: 8px; margin-top: 18px; }
 .fd .fd-calc { margin: 12px 0 0; }
 @media (max-width: 520px) { .fd .fd-form-row { grid-template-columns: 1fr; } }
+
+/* cow status pills */
+.fd .fd-pill.fd-pill-sold { background: var(--border); color: var(--muted); }
+.fd .fd-pill.fd-pill-pregnant { background: var(--accent); color: var(--accent-text); }
