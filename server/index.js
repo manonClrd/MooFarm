@@ -5,6 +5,7 @@ import userRoutes from "./routes/user.js";
 import cowRoutes from "./routes/cow.js";
 import calvingRoutes from "./routes/calving.js";
 import authRoutes from "./routes/auth.js";
+import teamRoutes from "./routes/team.js";
 import { authenticate, authorize, readOnlyForVisitors } from "./middleware/auth.js";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -29,7 +30,7 @@ app.use("/cow", publicRead, readOnlyForVisitors, cowRoutes);
 app.use("/calving", publicRead, readOnlyForVisitors, calvingRoutes);
 
 app.use("/user", authenticate, authorize("admin"), userRoutes); 
-
+app.use("/team", authenticate, teamRoutes);
 
 
 

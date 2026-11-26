@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import express from "express";
 import bcrypt from "bcrypt";
 import prisma from "../prismaClient.js";
@@ -12,16 +13,43 @@ const MIN_PASSWORD_LENGTH = 8;
 // pour que le temps de réponse ne révèle pas quels usernames existent.
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", SALT_ROUNDS);
 
+// Durée de vie du refresh token, en jours (configurable avec REFRESH_TOKEN_DAYS dans .env)
+const REFRESH_TOKEN_DAYS = Number(process.env.REFRESH_TOKEN_DAYS) || 7;
+
 const sanitize = ({ password, ...rest }) => rest;
+
+// Un refresh token est une chaîne aléatoire de 48 octets. Seul son hash SHA-256 est enregistré
+// en base : si la base fuit, les tokens qu'elle contient ne sont pas utilisables.
+const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+
+const issueRefreshToken = async (user_id) => {
+  // ménage : on supprime les refresh tokens expirés de cet utilisateur
+  await prisma.refreshToken.deleteMany({ where: { user_id, expires_at: { lt: new Date() } } });
+
+  const token = crypto.randomBytes(48).toString("base64url");
+  await prisma.refreshToken.create({
+    data: {
+      user_id,
+      token_hash: hashToken(token),
+      expires_at: new Date(Date.now() + REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000),
+    },
+  });
+  return token;
+};
+
+const revokeAllTokensOf = (user_id) =>
+  prisma.refreshToken.updateMany({ where: { user_id, revoked_at: null }, data: { revoked_at: new Date() } });
 
 const include = {
   farm: { select: { farm_id: true, name: true, location: true } },
 };
 
-const authResponse = (user) => ({
+// token = access token (court), refresh_token = pour en obtenir un nouveau sans se reconnecter
+const authResponse = async (user) => ({
   token: signToken(user),
   token_type: "Bearer",
   expires_in: TOKEN_TTL,
+  refresh_token: await issueRefreshToken(user.user_id),
   user: sanitize(user),
 });
 
@@ -83,7 +111,7 @@ router.post("/register", async (req, res) => {
       },
       include,
     });
-    res.status(201).json(authResponse(user));
+    res.status(201).json(await authResponse(user));
   } catch (err) {
     console.error(err);
     if (err.code === "P2002") {
@@ -96,7 +124,7 @@ router.post("/register", async (req, res) => {
   }
 });
 
-// POST /auth/login - renvoie un token JWT
+// POST /auth/login - renvoie un access token (JWT) et un refresh token
 router.post("/login", async (req, res) => {
   try {
     const { username, password } = req.body;
@@ -112,11 +140,77 @@ router.post("/login", async (req, res) => {
     if (!user || !passwordOk) {
       return res.status(401).json({ error: "Invalid username or password" });
     }
+    // Compte désactivé par l'admin de la ferme (vérifié après le mot de passe, pour ne rien révéler aux inconnus)
+    if (user.active === false) {
+      return res.status(403).json({ error: "This account has been deactivated. Contact your farm admin." });
+    }
 
-    res.json(authResponse(user));
+    res.json(await authResponse(user));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to log in" });
+  }
+});
+
+// POST /auth/refresh - échange un refresh token contre un nouvel access token ET un nouveau refresh token.
+// Chaque refresh token ne sert qu'une fois (rotation). Si un token DÉJÀ UTILISÉ est présenté, il a peut-être
+// été volé : on révoque alors tous les refresh tokens de l'utilisateur, il devra se reconnecter.
+router.post("/refresh", async (req, res) => {
+  try {
+    const { refresh_token } = req.body;
+    if (typeof refresh_token !== "string" || !refresh_token) {
+      return res.status(400).json({ error: "Missing required field: refresh_token" });
+    }
+
+    const stored = await prisma.refreshToken.findUnique({ where: { token_hash: hashToken(refresh_token) } });
+    if (!stored) {
+      return res.status(401).json({ error: "Invalid refresh token" });
+    }
+    if (stored.expires_at < new Date()) {
+      return res.status(401).json({ error: "Refresh token expired, please log in again" });
+    }
+
+    // On le marque comme utilisé EN UNE SEULE requête (revoked_at: null dans le where) :
+    // si deux requêtes arrivent en même temps avec le même token, une seule gagne.
+    const { count } = await prisma.refreshToken.updateMany({
+      where: { token_id: stored.token_id, revoked_at: null },
+      data: { revoked_at: new Date() },
+    });
+    if (count === 0) {
+      await revokeAllTokensOf(stored.user_id);
+      return res.status(401).json({ error: "Refresh token already used, please log in again" });
+    }
+
+    // On relit l'utilisateur : le nouveau token reflète son rôle et sa ferme actuels
+    const user = await prisma.user.findUnique({ where: { user_id: stored.user_id }, include });
+    if (!user) return res.status(401).json({ error: "User no longer exists" });
+    if (user.active === false) {
+      await revokeAllTokensOf(user.user_id);
+      return res.status(401).json({ error: "This account has been deactivated" });
+    }
+
+    res.json(await authResponse(user));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to refresh the token" });
+  }
+});
+
+// POST /auth/logout - révoque le refresh token (déconnexion réelle côté serveur).
+// Pas besoin d'access token : il est peut-être déjà expiré. Répond toujours 204.
+router.post("/logout", async (req, res) => {
+  try {
+    const { refresh_token } = req.body;
+    if (typeof refresh_token === "string" && refresh_token) {
+      await prisma.refreshToken.updateMany({
+        where: { token_hash: hashToken(refresh_token), revoked_at: null },
+        data: { revoked_at: new Date() },
+      });
+    }
+    res.status(204).send();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to log out" });
   }
 });
 
@@ -129,6 +223,7 @@ router.get("/me", authenticate, async (req, res) => {
     });
     // Utilisateur supprimé depuis l'émission du token
     if (!user) return res.status(401).json({ error: "User no longer exists" });
+    if (user.active === false) return res.status(401).json({ error: "This account has been deactivated" });
     res.json(sanitize(user));
   } catch (err) {
     console.error(err);
@@ -161,6 +256,7 @@ router.post("/change-password", authenticate, async (req, res) => {
       where: { user_id: user.user_id },
       data: { password: await bcrypt.hash(new_password, SALT_ROUNDS) },
     });
+    await revokeAllTokensOf(user.user_id); // les autres appareils doivent se reconnecter
     res.status(204).send();
   } catch (err) {
     console.error(err);

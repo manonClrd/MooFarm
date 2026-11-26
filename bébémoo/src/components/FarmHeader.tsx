@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { logout } from "../Auth";
+import { getRole, logout } from "../Auth";
 import "../css/Dashboard.css";
 
 // Top bar of the logged-in pages: brand, farm name, a drop-down menu and the log out button.
@@ -62,6 +62,13 @@ export default function FarmHeader({ farmName }: { farmName?: string }) {
                   Calvings
                 </Link>
               </li>
+              {getRole() === "admin" && (
+                <li>
+                  <Link to="/team" onClick={() => setOpen(false)}>
+                    Team
+                  </Link>
+                </li>
+              )}
             </ul>
           )}
         </div>

@@ -18,6 +18,8 @@ model User {
   username  String @unique
   password  String
   role      String // "admin" | "user" | "visitor"
+  refresh_tokens RefreshToken[]
+  active Boolean @default(true)
 
   farm_id Int?
   farm    Farm? @relation(fields: [farm_id], references: [farm_id])
@@ -79,4 +81,17 @@ model Calving {
   calf Cow? @relation("CowCalves", fields: [calf_id], references: [cow_id])
 
   @@map("calving")
+}
+
+model RefreshToken {
+  token_id   Int       @id @default(autoincrement())
+  user_id    Int
+  token_hash String    @unique
+  expires_at DateTime
+  revoked_at DateTime?
+  created_at DateTime  @default(now())
+
+  user User @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+
+  @@map("refresh_token")
 }

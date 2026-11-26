@@ -1,5 +1,5 @@
 // Calls that need the logged-in user (or the data of his farm).
-import { API_URL, getToken, logout } from "./Auth";
+import { API_URL, getToken, logout, refreshSession } from "./Auth";
 import type { User } from "./Auth";
 
 export type Me = User & { farm: { farm_id: number; name: string; location: string } | null };
@@ -21,25 +21,69 @@ export class SessionExpired extends Error {
   }
 }
 
-async function get<T>(path: string): Promise<T> {
+// One request with the access token. If the server answers 401 (token expired), the refresh token is used
+// to get a new one and the request is sent again once, so the user never notices. If that fails too,
+// the session is over: the user is logged out and sent to the login page.
+async function request<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: object): Promise<T> {
+  const attempt = async (token: string) => {
+    try {
+      return await fetch(API_URL + path, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch {
+      throw new Error("Cannot reach the server. Is it running?");
+    }
+  };
+
   const token = getToken();
   if (!token) throw new SessionExpired();
-  let res: Response;
-  try {
-    res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${token}` } });
-  } catch {
-    throw new Error("Cannot reach the server. Is it running?");
-  }
+
+  let res = await attempt(token);
   if (res.status === 401) {
-    logout();
-    throw new SessionExpired();
+    const renewed = await refreshSession(token);
+    const fresh = getToken();
+    if (!renewed || !fresh) {
+      logout();
+      throw new SessionExpired();
+    }
+    res = await attempt(fresh);
+    if (res.status === 401) {
+      logout();
+      throw new SessionExpired();
+    }
   }
-  const body: unknown = await res.json().catch(() => null);
+
+  if (res.status === 204) return undefined as T;
+  const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new Error((body as { error?: string } | null)?.error ?? `Request failed (${res.status})`);
+    throw new Error((data as { error?: string } | null)?.error ?? `Request failed (${res.status})`);
   }
-  return body as T;
+  return data as T;
 }
+
+const get = <T>(path: string) => request<T>("GET", path);
+
+// ---- team (admins only) ----
+
+export type TeamMember = {
+  user_id: number;
+  firstname: string;
+  lastname: string;
+  username: string;
+  role: "admin" | "user" | "visitor";
+  active: boolean;
+};
+
+// the users of the farm of the admin
+export const getTeam = () => get<TeamMember[]>("/team");
+
+// deactivate (false) or reactivate (true) an account
+export const setMemberActive = (userId: number, active: boolean) =>
+  request<TeamMember>("PATCH", `/team/${userId}`, { active });
+
+export const deleteMember = (userId: number) => request<void>("DELETE", `/team/${userId}`);
 
 // the logged-in user, with his farm
 export const getMe = () => get<Me>("/auth/me");
@@ -74,30 +118,7 @@ export const getCalving = (calvingId: number) => get<Calving>(`/calving/${calvin
 
 // ---- writes (add / modify / delete) ----
 
-async function send<T>(method: "POST" | "PATCH" | "DELETE", path: string, body?: object): Promise<T> {
-  const token = getToken();
-  if (!token) throw new SessionExpired();
-  let res: Response;
-  try {
-    res = await fetch(API_URL + path, {
-      method,
-      headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    throw new Error("Cannot reach the server. Is it running?");
-  }
-  if (res.status === 401) {
-    logout();
-    throw new SessionExpired();
-  }
-  if (res.status === 204) return undefined as T;
-  const data: unknown = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new Error((data as { error?: string } | null)?.error ?? `Request failed (${res.status})`);
-  }
-  return data as T;
-}
+const send = <T>(method: "POST" | "PATCH" | "DELETE", path: string, body?: object) => request<T>(method, path, body);
 
 export type CowInput = {
   farm_id: number;
