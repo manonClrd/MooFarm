@@ -1,5 +1,6 @@
 import express from "express";
 import prisma from "../prismaClient.js";
+import { authenticate } from "../middleware/auth.js";
 
 const router = express.Router();
 
@@ -11,6 +12,7 @@ const memberSelect = {
   username: true,
   role: true,
   active: true,
+  approved: true, // false = demande d'inscription en attente
   farm_id: true,
 };
 
@@ -19,7 +21,7 @@ const memberSelect = {
 const requireFarmAdmin = async (req, res, next) => {
   try {
     const admin = await prisma.user.findUnique({ where: { user_id: req.user.user_id } });
-    if (!admin || admin.active === false) {
+    if (!admin || admin.active === false || admin.approved === false) {
       return res.status(401).json({ error: "Account not available" });
     }
     if (admin.role !== "admin") {
@@ -63,7 +65,8 @@ const loadMember = async (req, res, next) => {
   }
 };
 
-router.use(requireFarmAdmin);
+// authenticate est répété ici au cas où index.js ne l'appliquerait pas au montage de /team
+router.use(authenticate, requireFarmAdmin);
 
 // GET /team - les utilisateurs de MA ferme
 router.get("/", async (req, res) => {
@@ -80,10 +83,29 @@ router.get("/", async (req, res) => {
   }
 });
 
-// PATCH /team/:id - désactiver ou réactiver un compte : { "active": false }
+// PATCH /team/:id
+//   { "approved": true }  -> accepter une demande d'inscription (refuser = DELETE /team/:id)
+//   { "active": false }   -> désactiver ou réactiver un compte déjà accepté
 router.patch("/:id", loadMember, async (req, res) => {
   try {
-    const { active } = req.body;
+    const { active, approved } = req.body;
+
+    // Demande en attente : la seule action possible est l'accepter (ou la supprimer)
+    if (req.member.approved === false) {
+      if (approved !== true) {
+        return res.status(409).json({ error: "This account is waiting for approval: accept it or delete it" });
+      }
+      const accepted = await prisma.user.update({
+        where: { user_id: req.member.user_id },
+        data: { approved: true },
+        select: memberSelect,
+      });
+      return res.json(accepted);
+    }
+
+    if (approved !== undefined) {
+      return res.status(400).json({ error: "This account is already accepted" });
+    }
     if (typeof active !== "boolean") {
       return res.status(400).json({ error: "active must be true or false" });
     }

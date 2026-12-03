@@ -14,7 +14,10 @@ export type User = {
 
 type AuthResponse = { token: string; refresh_token: string; user: User };
 
-async function post(path: string, data: object): Promise<AuthResponse> {
+// answer of /auth/register when the user joins an existing farm: no tokens until the admin accepts the account
+type PendingResponse = { pending: true; message: string };
+
+async function post(path: string, data: object): Promise<AuthResponse | PendingResponse> {
   let res: Response;
   try {
     res = await fetch(API_URL + path, {
@@ -29,7 +32,7 @@ async function post(path: string, data: object): Promise<AuthResponse> {
   if (!res.ok) {
     throw new Error((body as { error?: string } | null)?.error ?? `Request failed (${res.status})`);
   }
-  return body as AuthResponse;
+  return body as AuthResponse | PendingResponse;
 }
 
 function save({ token, refresh_token }: AuthResponse) {
@@ -38,7 +41,7 @@ function save({ token, refresh_token }: AuthResponse) {
 }
 
 export async function login(username: string, password: string) {
-  save(await post("/auth/login", { username, password }));
+  save((await post("/auth/login", { username, password })) as AuthResponse);
 }
 
 export type Farm = { farm_id: number; name: string; location: string };
@@ -46,14 +49,18 @@ export type Farm = { farm_id: number; name: string; location: string };
 // Where the new user goes: an existing farm (role "user") or a farm created with the account (role "admin")
 export type FarmChoice = { farm_id: number } | { new_farm: { name: string; location: string } };
 
+// "logged_in": the account is ready (the user created his farm). "pending": he joined a farm and must wait for its admin.
 export async function register(
   firstname: string,
   lastname: string,
   username: string,
   password: string,
   farm: FarmChoice,
-) {
-  save(await post("/auth/register", { firstname, lastname, username, password, ...farm }));
+): Promise<"logged_in" | "pending"> {
+  const result = await post("/auth/register", { firstname, lastname, username, password, ...farm });
+  if ("pending" in result) return "pending";
+  save(result);
+  return "logged_in";
 }
 
 // public route, used to fill the list of farms on the sign up page

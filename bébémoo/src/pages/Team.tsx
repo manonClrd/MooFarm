@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import FarmHeader from "../components/FarmHeader";
 import { getToken } from "../Auth";
-import { deleteMember, getTeam, setMemberActive, type TeamMember } from "../api";
+import { approveMember, deleteMember, getTeam, setMemberActive, type TeamMember } from "../api";
 import { useMe } from "../useMe";
 import "../css/Cow.css";
 
@@ -47,8 +47,23 @@ export default function Team() {
     setBusyId(null);
   };
 
+  const accept = async (member: TeamMember) => {
+    setBusyId(member.user_id);
+    setActionError("");
+    try {
+      const updated = await approveMember(member.user_id);
+      setMembers((list) => list?.map((m) => (m.user_id === updated.user_id ? updated : m)) ?? null);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Something went wrong");
+    }
+    setBusyId(null);
+  };
+
   const remove = async (member: TeamMember) => {
-    if (!window.confirm(`Delete the account of ${member.firstname} ${member.lastname}? This cannot be undone.`)) return;
+    const question = member.approved
+      ? `Delete the account of ${member.firstname} ${member.lastname}? This cannot be undone.`
+      : `Refuse the request of ${member.firstname} ${member.lastname}? The account will be deleted.`;
+    if (!window.confirm(question)) return;
     setBusyId(member.user_id);
     setActionError("");
     try {
@@ -87,7 +102,7 @@ export default function Team() {
 
         {members && (
           <ul className="fd-list">
-            {members.map((member) => {
+            {[...members].sort((a, b) => Number(a.approved) - Number(b.approved)).map((member) => { // pending requests first
               const isSelf = member.user_id === me?.user_id;
               const canManage = !isSelf && member.role !== "admin"; // same rules as the server
               return (
@@ -100,9 +115,21 @@ export default function Team() {
                     <span className="fd-muted fd-member-user">@{member.username}</span>
                   </div>
                   <span className="fd-pill">{ROLE_LABEL[member.role]}</span>
-                  {!member.active && <span className="fd-pill fd-pill-sold">Deactivated</span>}
+                  {!member.approved && <span className="fd-pill fd-pill-sold">Waiting for approval</span>}
+                  {member.approved && !member.active && <span className="fd-pill fd-pill-sold">Deactivated</span>}
 
-                  {canManage && (
+                  {canManage && !member.approved && (
+                    <div className="fd-sheet-actions">
+                      <button type="button" className="fd-btn" disabled={busyId === member.user_id} onClick={() => accept(member)}>
+                        Accept
+                      </button>
+                      <button type="button" className="fd-btn fd-danger" disabled={busyId === member.user_id} onClick={() => remove(member)}>
+                        Refuse
+                      </button>
+                    </div>
+                  )}
+
+                  {canManage && member.approved && (
                     <div className="fd-sheet-actions">
                       <button type="button" className="fd-btn" disabled={busyId === member.user_id} onClick={() => toggleActive(member)}>
                         {member.active ? "Deactivate" : "Reactivate"}

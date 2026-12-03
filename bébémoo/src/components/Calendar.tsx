@@ -50,7 +50,6 @@ export default function Calendar({ calvings }: { calvings: Calving[] }) {
                 <span className="fd-weekday">{d.toLocaleDateString("en-GB", { weekday: "short" })} </span>
                 <b>{d.getDate()}</b>
                 {showMonth && <span> {d.toLocaleDateString("en-GB", { month: "short" })}</span>}
-                {i === 0 && <span className="fd-badge">Today</span>}
               </div>
               {items.map((c) => (
                 <Link key={c.calving_id} to={`/calvings/${c.calving_id}`} className="fd-chip" title={`${c.cow.tag} - ${c.state}`}>

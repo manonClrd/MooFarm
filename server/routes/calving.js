@@ -1,7 +1,18 @@
 import express from "express";
 import prisma from "../prismaClient.js";
+import { requireFarmMember, noWriteForVisitors, toInt, allCowsInFarm } from "../middleware/farmAccess.js";
 
 const router = express.Router();
+
+// Toutes les routes : utilisateur connecté, compte actif, rattaché à une ferme.
+// Un vêlage appartient à la ferme de sa vache (calving.cow.farm_id) : on ne touche qu'à ceux de MA ferme.
+router.use(requireFarmMember, noWriteForVisitors);
+
+const COWS_ERROR = "cow_id, bull_id and calf_id must be cows of your farm";
+
+// Charge un vêlage de MA ferme (null s'il n'existe pas ou appartient à une autre ferme)
+const findMyCalving = (calving_id, farm_id) =>
+  prisma.calving.findFirst({ where: { calving_id, cow: { farm_id } } });
 
 // Ce qu'on renvoie avec chaque vêlage : la mère (avec sa ferme), le taureau et le veau
 const include = {
@@ -45,18 +56,18 @@ const handleError = (err, res, action) => {
 // Filtres : ?cow_id=5  ?bull_id=3  ?state=...  ?farm_id=2  ?farm_name=Germeaux
 router.get("/", async (req, res) => {
   try {
-    const { cow_id, bull_id, state, farm_id, farm_name } = req.query;
+    const { cow_id, bull_id, state, farm_id } = req.query;
 
-    const where = {};
+    // ?farm_id=... est toléré s'il vaut ma ferme, sinon refusé
+    if (farm_id && Number(farm_id) !== req.user.farm_id) {
+      return res.status(403).json({ error: "You can only access your own farm" });
+    }
+
+    // Le filtre de ferme est toujours appliqué, les autres filtres s'y ajoutent
+    const where = { cow: { farm_id: req.user.farm_id } };
     if (cow_id) where.cow_id = Number(cow_id);
     if (bull_id) where.bull_id = Number(bull_id);
     if (state) where.state = state;
-
-    // farm_id et farm_name peuvent être combinés
-    const cowFilter = {};
-    if (farm_id) cowFilter.farm_id = Number(farm_id);
-    if (farm_name) cowFilter.farm = { name: { contains: farm_name.trim() } };
-    if (Object.keys(cowFilter).length > 0) where.cow = cowFilter;
 
     const calvings = await prisma.calving.findMany({
       where,
@@ -72,8 +83,10 @@ router.get("/", async (req, res) => {
 // GET /calving/:id - un vêlage précis
 router.get("/:id", async (req, res) => {
   try {
-    const calving = await prisma.calving.findUnique({
-      where: { calving_id: Number(req.params.id) },
+    const id = toInt(req.params.id);
+    if (id === null) return res.status(400).json({ error: "Invalid calving id" });
+    const calving = await prisma.calving.findFirst({
+      where: { calving_id: id, cow: { farm_id: req.user.farm_id } },
       include,
     });
     if (!calving) return res.status(404).json({ error: "Calving not found" });
@@ -98,11 +111,16 @@ router.post("/", async (req, res) => {
     }
     const end = addDays(start, GESTATION_DAYS);
 
+    // la vache, le taureau et le veau doivent être dans MA ferme
+    if (!(await allCowsInFarm([toInt(cow_id), toInt(bull_id), toInt(calf_id)], req.user.farm_id)) || toInt(cow_id) === null) {
+      return res.status(400).json({ error: COWS_ERROR });
+    }
+
     const calving = await prisma.calving.create({
       data: {
-        cow_id,
-        bull_id,
-        calf_id,
+        cow_id: toInt(cow_id),
+        bull_id: toInt(bull_id),
+        calf_id: toInt(calf_id),
         start_date: start,
         end_date: end,
         state,
@@ -141,7 +159,20 @@ router.post("/bulk", async (req, res) => {
         return res.status(400).json({ error: `Item ${i}: invalid date format` });
       }
 
-      data.push({ cow_id, bull_id, calf_id, start_date: start, end_date: end, state });
+      data.push({
+        cow_id: toInt(cow_id),
+        bull_id: toInt(bull_id),
+        calf_id: toInt(calf_id),
+        start_date: start,
+        end_date: end,
+        state,
+      });
+    }
+
+    // toutes les vaches citées doivent être dans MA ferme
+    const allIds = data.flatMap((d) => [d.cow_id, d.bull_id, d.calf_id]);
+    if (data.some((d) => d.cow_id === null) || !(await allCowsInFarm(allIds, req.user.farm_id))) {
+      return res.status(400).json({ error: COWS_ERROR });
     }
 
     // Transaction : si un seul vêlage échoue, aucun n'est créé
@@ -174,14 +205,23 @@ router.put("/:id", async (req, res) => {
     }
     const end = addDays(start, GESTATION_DAYS);
 
+    const id = toInt(req.params.id);
+    if (id === null) return res.status(400).json({ error: "Invalid calving id" });
+    if (!(await findMyCalving(id, req.user.farm_id))) {
+      return res.status(404).json({ error: "Calving not found" });
+    }
+    if (!(await allCowsInFarm([toInt(cow_id), toInt(bull_id), toInt(calf_id)], req.user.farm_id)) || toInt(cow_id) === null) {
+      return res.status(400).json({ error: COWS_ERROR });
+    }
+
     const calving = await prisma.calving.update({
-      where: { calving_id: Number(req.params.id) },
+      where: { calving_id: id },
       data: {
-        cow_id,
+        cow_id: toInt(cow_id),
         start_date: start,
         state,
-        bull_id: bull_id ?? null,
-        calf_id: calf_id ?? null,
+        bull_id: toInt(bull_id),
+        calf_id: toInt(calf_id),
         end_date: end,
       },
       include,
@@ -211,12 +251,27 @@ router.patch("/:id", async (req, res) => {
     // la date de vêlage suit la date de début de gestation
     const end = start ? addDays(start, GESTATION_DAYS) : undefined;
 
+    const id = toInt(req.params.id);
+    if (id === null) return res.status(400).json({ error: "Invalid calving id" });
+    if (!(await findMyCalving(id, req.user.farm_id))) {
+      return res.status(404).json({ error: "Calving not found" });
+    }
+    // undefined = inchangé, null = effacé (bull_id / calf_id seulement)
+    const opt = (v) => (v === undefined ? undefined : toInt(v));
+    const ids = [cow_id, bull_id, calf_id].map(opt);
+    if (cow_id !== undefined && ids[0] === null) {
+      return res.status(400).json({ error: "cow_id must be an integer" });
+    }
+    if (!(await allCowsInFarm(ids.map((v) => v ?? null), req.user.farm_id))) {
+      return res.status(400).json({ error: COWS_ERROR });
+    }
+
     const calving = await prisma.calving.update({
-      where: { calving_id: Number(req.params.id) },
+      where: { calving_id: id },
       data: {
-        cow_id,
-        bull_id,
-        calf_id,
+        cow_id: ids[0],
+        bull_id: ids[1],
+        calf_id: ids[2],
         start_date: start,
         end_date: end,
         state,
@@ -232,9 +287,13 @@ router.patch("/:id", async (req, res) => {
 // DELETE /calving/:id - supprimer un vêlage
 router.delete("/:id", async (req, res) => {
   try {
-    await prisma.calving.delete({
-      where: { calving_id: Number(req.params.id) },
-    });
+    const id = toInt(req.params.id);
+    if (id === null) return res.status(400).json({ error: "Invalid calving id" });
+    // Seuls les vêlages de MA ferme peuvent être supprimés
+    if (!(await findMyCalving(id, req.user.farm_id))) {
+      return res.status(404).json({ error: "Calving not found" });
+    }
+    await prisma.calving.delete({ where: { calving_id: id } });
     res.status(204).send();
   } catch (err) {
     handleError(err, res, "delete");

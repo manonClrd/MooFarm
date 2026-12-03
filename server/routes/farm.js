@@ -1,7 +1,18 @@
 import express from "express";
 import prisma from "../prismaClient.js";
+import { requireFarmMember, noWriteForVisitors, toInt } from "../middleware/farmAccess.js";
 
 const router = express.Router();
+
+// Seul l'admin DE CETTE ferme peut la modifier ou la supprimer
+const requireAdminOfFarm = (req, res, next) => {
+  const id = toInt(req.params.id);
+  if (id === null) return res.status(400).json({ error: "Invalid farm id" });
+  if (req.user.role !== "admin" || req.user.farm_id !== id) {
+    return res.status(403).json({ error: "Only an admin of this farm can do this" });
+  }
+  next();
+};
 
 // Gestion commune des erreurs Prisma
 const handleError = (err, res, action) => {
@@ -31,13 +42,15 @@ router.get("/", async (req, res) => {
 // GET /farm/:id - une ferme avec ses vaches ET ses utilisateurs
 router.get("/:id", async (req, res) => {
   try {
+    const id = toInt(req.params.id);
+    if (id === null) return res.status(400).json({ error: "Invalid farm id" });
     const farm = await prisma.farm.findUnique({
-      where: { farm_id: Number(req.params.id) },
+      where: { farm_id: id },
+      // Route PUBLIQUE (page d'accueil) : uniquement de quoi compter les vaches et afficher les noms
+      // de l'équipe. Pas de tag, pas de date de naissance, pas de username ni de rôle.
       include: {
-        cows: true,
-        users: {
-          select: { user_id: true, firstname: true, lastname: true, username: true, role: true },
-        },
+        cows: { select: { cow_id: true } },
+        users: { select: { user_id: true, firstname: true, lastname: true } },
       },
     });
     if (!farm) return res.status(404).json({ error: "Farm not found" });
@@ -46,6 +59,9 @@ router.get("/:id", async (req, res) => {
     handleError(err, res, "fetch");
   }
 });
+
+// ---- Tout ce qui suit demande un compte connecté et rattaché à une ferme ----
+router.use(requireFarmMember, noWriteForVisitors);
 
 // GET /farm/:farm_id/cow/:cow_id/calving - vêlages d'une vache d'une ferme
 router.get(
@@ -57,6 +73,9 @@ router.get(
 
       if (!Number.isInteger(farm_id) || !Number.isInteger(cow_id)) {
         return res.status(400).json({ error: "farm_id and cow_id must be integers" });
+      }
+      if (farm_id !== req.user.farm_id) {
+        return res.status(403).json({ error: "You can only access your own farm" });
       }
 
       const farm = await prisma.farm.findUnique({ where: { farm_id } });
@@ -87,8 +106,12 @@ router.get(
 );
 
 // POST /farm - créer une ferme
+// Une ferme est créée à l'inscription (POST /auth/register avec new_farm). Ici : réservé aux admins.
 router.post("/", async (req, res) => {
   try {
+    if (req.user.role !== "admin") {
+      return res.status(403).json({ error: "Only admins can create a farm" });
+    }
     const { name, location } = req.body;
 
     if (!name || !location) {
@@ -106,7 +129,7 @@ router.post("/", async (req, res) => {
 
 // PUT /farm/:id - remplacement COMPLET
 // Obligatoires : name, location (la ferme n'a aucun champ optionnel)
-router.put("/:id", async (req, res) => {
+router.put("/:id", requireAdminOfFarm, async (req, res) => {
   try {
     const { name, location } = req.body;
 
@@ -117,7 +140,7 @@ router.put("/:id", async (req, res) => {
     }
 
     const farm = await prisma.farm.update({
-      where: { farm_id: Number(req.params.id) },
+      where: { farm_id: toInt(req.params.id) },
       data: { name, location },
     });
     res.json(farm);
@@ -128,7 +151,7 @@ router.put("/:id", async (req, res) => {
 
 // PATCH /farm/:id - modification PARTIELLE
 // Un champ absent garde sa valeur.
-router.patch("/:id", async (req, res) => {
+router.patch("/:id", requireAdminOfFarm, async (req, res) => {
   try {
     const { name, location } = req.body;
 
@@ -138,7 +161,7 @@ router.patch("/:id", async (req, res) => {
     }
 
     const farm = await prisma.farm.update({
-      where: { farm_id: Number(req.params.id) },
+      where: { farm_id: toInt(req.params.id) },
       data: { name, location },
     });
     res.json(farm);
@@ -148,10 +171,10 @@ router.patch("/:id", async (req, res) => {
 });
 
 // DELETE /farm/:id - supprimer une ferme
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requireAdminOfFarm, async (req, res) => {
   try {
     await prisma.farm.delete({
-      where: { farm_id: Number(req.params.id) },
+      where: { farm_id: toInt(req.params.id) },
     });
     res.status(204).send();
   } catch (err) {

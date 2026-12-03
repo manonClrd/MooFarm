@@ -82,6 +82,9 @@ router.post("/register", async (req, res) => {
     }
 
     let farm, role;
+    // Créer sa ferme => admin, accepté d'office. Rejoindre une ferme => "user" EN ATTENTE :
+    // aucun accès tant que l'admin de cette ferme n'a pas accepté le compte.
+    let approved = true;
     if (creating) {
       const name = typeof new_farm.name === "string" ? new_farm.name.trim() : "";
       const location = typeof new_farm.location === "string" ? new_farm.location.trim() : "";
@@ -97,6 +100,7 @@ router.post("/register", async (req, res) => {
       }
       farm = { connect: { farm_id: id } };
       role = "user";
+      approved = false;
     }
 
     // Une seule requête Prisma : si une étape échoue, ni la ferme ni l'utilisateur ne sont créés
@@ -107,10 +111,20 @@ router.post("/register", async (req, res) => {
         username,
         password: await bcrypt.hash(password, SALT_ROUNDS),
         role,
+        approved,
         farm,
       },
       include,
     });
+
+    // Compte en attente : pas de token. Il pourra se connecter une fois accepté par l'admin.
+    if (!approved) {
+      return res.status(202).json({
+        pending: true,
+        message: "Your account has been created. You can log in once the admin of the farm has accepted it.",
+        user: sanitize(user),
+      });
+    }
     res.status(201).json(await authResponse(user));
   } catch (err) {
     console.error(err);
@@ -139,6 +153,13 @@ router.post("/login", async (req, res) => {
     // Même message dans les deux cas : on ne révèle pas si le username existe
     if (!user || !passwordOk) {
       return res.status(401).json({ error: "Invalid username or password" });
+    }
+    // Compte pas encore accepté par l'admin de sa ferme (le mot de passe est bon : on peut le lui dire)
+    if (user.approved === false) {
+      return res.status(403).json({
+        error: "Your account is waiting for approval by the admin of your farm.",
+        code: "PENDING_APPROVAL",
+      });
     }
     // Compte désactivé par l'admin de la ferme (vérifié après le mot de passe, pour ne rien révéler aux inconnus)
     if (user.active === false) {
@@ -184,9 +205,9 @@ router.post("/refresh", async (req, res) => {
     // On relit l'utilisateur : le nouveau token reflète son rôle et sa ferme actuels
     const user = await prisma.user.findUnique({ where: { user_id: stored.user_id }, include });
     if (!user) return res.status(401).json({ error: "User no longer exists" });
-    if (user.active === false) {
+    if (user.active === false || user.approved === false) {
       await revokeAllTokensOf(user.user_id);
-      return res.status(401).json({ error: "This account has been deactivated" });
+      return res.status(401).json({ error: "This account is not active" });
     }
 
     res.json(await authResponse(user));
@@ -223,7 +244,9 @@ router.get("/me", authenticate, async (req, res) => {
     });
     // Utilisateur supprimé depuis l'émission du token
     if (!user) return res.status(401).json({ error: "User no longer exists" });
-    if (user.active === false) return res.status(401).json({ error: "This account has been deactivated" });
+    if (user.active === false || user.approved === false) {
+      return res.status(401).json({ error: "This account is not active" });
+    }
     res.json(sanitize(user));
   } catch (err) {
     console.error(err);
@@ -246,7 +269,9 @@ router.post("/change-password", authenticate, async (req, res) => {
     }
 
     const user = await prisma.user.findUnique({ where: { user_id: req.user.user_id } });
-    if (!user) return res.status(401).json({ error: "User no longer exists" });
+    if (!user || user.active === false || user.approved === false) {
+      return res.status(401).json({ error: "User no longer exists" });
+    }
 
     if (!(await bcrypt.compare(current_password, user.password))) {
       return res.status(401).json({ error: "Current password is incorrect" });

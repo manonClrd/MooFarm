@@ -74,6 +74,7 @@ export type TeamMember = {
   username: string;
   role: "admin" | "user" | "visitor";
   active: boolean;
+  approved: boolean; // false = asked to join the farm, waiting for the admin
 };
 
 // the users of the farm of the admin
@@ -82,6 +83,9 @@ export const getTeam = () => get<TeamMember[]>("/team");
 // deactivate (false) or reactivate (true) an account
 export const setMemberActive = (userId: number, active: boolean) =>
   request<TeamMember>("PATCH", `/team/${userId}`, { active });
+
+// accept a request to join the farm (to refuse it, delete the member)
+export const approveMember = (userId: number) => request<TeamMember>("PATCH", `/team/${userId}`, { approved: true });
 
 export const deleteMember = (userId: number) => request<void>("DELETE", `/team/${userId}`);
 

@@ -22,6 +22,7 @@ export default function Signin() {
 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(false); // the user joined a farm: waiting for its admin
 
   // the farms the user can join
   useEffect(() => {
@@ -54,13 +55,35 @@ export default function Signin() {
     setBusy(true);
     setError("");
     try {
-      await register(firstname.trim(), lastname.trim(), username.trim(), password, farm);
-      navigate("/dashboard");
+      const result = await register(firstname.trim(), lastname.trim(), username.trim(), password, farm);
+      if (result === "pending") {
+        setPending(true);
+        setBusy(false);
+      } else {
+        navigate("/dashboard");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setBusy(false);
     }
   };
+
+  if (pending) {
+    return (
+      <AuthLayout>
+        <div className="af-card">
+          <h1>Request sent</h1>
+          <p>
+            Your account has been created. The admin of the farm must accept it before you can log in. Come back
+            later and try to log in.
+          </p>
+          <Link to="/login" className="af-submit" style={{ display: "block", textAlign: "center", textDecoration: "none" }}>
+            Go to the login page
+          </Link>
+        </div>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout>

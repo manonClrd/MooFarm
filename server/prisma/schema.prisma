@@ -20,6 +20,8 @@ model User {
   role      String // "admin" | "user" | "visitor"
   refresh_tokens RefreshToken[]
   active Boolean @default(true)
+  // false = inscrit dans une ferme existante, en attente de l'acceptation de l'admin de cette ferme
+  approved Boolean @default(true)
 
   farm_id Int?
   farm    Farm? @relation(fields: [farm_id], references: [farm_id])

@@ -1,7 +1,15 @@
 import express from "express";
 import prisma from "../prismaClient.js";
+import { requireFarmMember, noWriteForVisitors, toInt, allCowsInFarm } from "../middleware/farmAccess.js";
 
 const router = express.Router();
+
+// Toutes les routes : utilisateur connecté, compte actif, rattaché à une ferme.
+// Ensuite, chaque route ne touche QUE aux vaches de req.user.farm_id.
+router.use(requireFarmMember, noWriteForVisitors);
+
+// Les champs mother_id / father_id doivent désigner des vaches de la même ferme
+const PARENTS_ERROR = "mother_id and father_id must be cows of your farm";
 
 const cowInclude = {
   farm: { select: { farm_id: true, name: true, location: true } },
@@ -37,11 +45,12 @@ const handleError = (err, res, action) => {
 // GET /cow/:id - une vache précise
 router.get("/:id", async (req, res) => {
   try {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id)) {
+    const id = toInt(req.params.id);
+    if (id === null) {
       return res.status(400).json({ error: "Invalid cow id" });
     }
-    const cow = await prisma.cow.findUnique({ where: { cow_id: id } });
+    // Une vache d'une autre ferme est traitée comme si elle n'existait pas
+    const cow = await prisma.cow.findFirst({ where: { cow_id: id, farm_id: req.user.farm_id } });
     if (!cow) return res.status(404).json({ error: "Cow not found" });
     res.json(cow);
   } catch (err) {
@@ -54,12 +63,12 @@ router.get("/:id", async (req, res) => {
 // Filtres : /cow?farm_id=1  ou  /cow?farm_name=Germeau
 router.get("/", async (req, res) => {
   try {
-    const { farm_id, farm_name } = req.query;
-    console.log("query reçue :", req.query); // log temporaire
-
-    const where = {};
-    if (farm_id) where.farm_id = Number(farm_id);
-    if (farm_name) where.farm = { name: { contains: farm_name.trim() } };
+    // On ne liste que les vaches de MA ferme. ?farm_id=... est toléré s'il vaut ma ferme.
+    const { farm_id } = req.query;
+    if (farm_id && Number(farm_id) !== req.user.farm_id) {
+      return res.status(403).json({ error: "You can only access your own farm" });
+    }
+    const where = { farm_id: req.user.farm_id };
 
     const cows = await prisma.cow.findMany({
       where,
@@ -73,40 +82,50 @@ router.get("/", async (req, res) => {
     res.status(500).json({ error: "Failed to fetch cows" });
   }
 });
-// POST /cow - ajouter une vache
+// POST /cow - ajouter une vache (toujours dans MA ferme)
 router.post("/", async (req, res) => {
   try {
-    const { farm_id, tag, birth_date, sex, mother_id, father_id, status = 'on_farm'} = req.body;
+    const { farm_id, tag, birth_date, sex, mother_id, father_id, status = "on_farm" } = req.body;
 
-    if (!farm_id || !tag || !birth_date || !sex) {
-      return res.status(400).json({ error: "Missing required fields" });
+    if (!tag || !birth_date || !sex) {
+      return res.status(400).json({ error: "Missing required fields: tag, birth_date, sex" });
+    }
+    // farm_id est facultatif (le serveur le connaît) mais s'il est envoyé, il doit être le mien
+    if (farm_id !== undefined && farm_id !== null && Number(farm_id) !== req.user.farm_id) {
+      return res.status(403).json({ error: "You can only add cows to your own farm" });
+    }
+    if (!["F", "M"].includes(sex)) {
+      return res.status(400).json({ error: 'sex must be "F" or "M"' });
     }
     if (!COW_STATUSES.includes(status)) {
-  return res.status(400).json({ error: "status must be on_farm or sold" });
-}
+      return res.status(400).json({ error: "status must be on_farm or sold" });
+    }
+    const birth = toDate(birth_date);
+    if (isInvalidDate(birth)) {
+      return res.status(400).json({ error: "Invalid date format" });
+    }
+    if (!(await allCowsInFarm([toInt(mother_id), toInt(father_id)], req.user.farm_id))) {
+      return res.status(400).json({ error: PARENTS_ERROR });
+    }
 
     const cow = await prisma.cow.create({
       data: {
-        farm_id,
+        farm_id: req.user.farm_id,
         tag,
-        birth_date: new Date(birth_date),
+        birth_date: birth,
         sex,
-        mother_id,
-        father_id,
-        status: COW_STATUSES.includes(status) ? status : "on_farm",
+        mother_id: toInt(mother_id),
+        father_id: toInt(father_id),
+        status,
       },
     });
     res.status(201).json(cow);
   } catch (err) {
-    console.error(err);
-    if (err.code === "P2002") {
-      return res.status(409).json({ error: "Tag already exists" });
-    }
-    res.status(500).json({ error: "Failed to create cow" });
+    handleError(err, res, "create");
   }
 });
 
-// POST /cow/bulk - ajouter plusieurs vaches d'un coup
+// POST /cow/bulk - ajouter plusieurs vaches d'un coup (toutes dans MA ferme)
 router.post("/bulk", async (req, res) => {
   try {
     const cows = req.body; // tableau d'objets vache
@@ -115,22 +134,42 @@ router.post("/bulk", async (req, res) => {
       return res.status(400).json({ error: "Expected a non-empty array of cows" });
     }
 
-    const created = await prisma.cow.createMany({
-      data: cows.map((c) => ({
-        farm_id: c.farm_id,
+    const data = [];
+    for (let i = 0; i < cows.length; i++) {
+      const c = cows[i] ?? {};
+      if (!c.tag || !c.birth_date || !c.sex) {
+        return res.status(400).json({ error: `Item ${i}: missing required fields (tag, birth_date, sex)` });
+      }
+      if (c.farm_id !== undefined && c.farm_id !== null && Number(c.farm_id) !== req.user.farm_id) {
+        return res.status(403).json({ error: `Item ${i}: you can only add cows to your own farm` });
+      }
+      if (!["F", "M"].includes(c.sex)) {
+        return res.status(400).json({ error: `Item ${i}: sex must be "F" or "M"` });
+      }
+      const birth = toDate(c.birth_date);
+      if (isInvalidDate(birth)) {
+        return res.status(400).json({ error: `Item ${i}: invalid date format` });
+      }
+      data.push({
+        farm_id: req.user.farm_id,
         tag: c.tag,
-        birth_date: new Date(c.birth_date),
+        birth_date: birth,
         sex: c.sex,
-        mother_id: c.mother_id,
-        father_id: c.father_id,
+        mother_id: toInt(c.mother_id),
+        father_id: toInt(c.father_id),
         status: COW_STATUSES.includes(c.status) ? c.status : "on_farm",
-      })),
-    });
+      });
+    }
 
+    const parents = data.flatMap((d) => [d.mother_id, d.father_id]);
+    if (!(await allCowsInFarm(parents, req.user.farm_id))) {
+      return res.status(400).json({ error: PARENTS_ERROR });
+    }
+
+    const created = await prisma.cow.createMany({ data });
     res.status(201).json({ count: created.count });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Failed to create cows" });
+    handleError(err, res, "create");
   }
 });
 
@@ -158,15 +197,27 @@ router.put("/:id", async (req, res) => {
       return res.status(400).json({ error: "Invalid date format" });
     }
 
+    // La vache doit être dans MA ferme, et ne peut pas être déplacée vers une autre
+    const id = toInt(req.params.id);
+    if (id === null) return res.status(400).json({ error: "Invalid cow id" });
+    const existing = await prisma.cow.findFirst({ where: { cow_id: id, farm_id: req.user.farm_id } });
+    if (!existing) return res.status(404).json({ error: "Cow not found" });
+    if (Number(farm_id) !== req.user.farm_id) {
+      return res.status(403).json({ error: "You cannot move a cow to another farm" });
+    }
+    if (!(await allCowsInFarm([toInt(mother_id), toInt(father_id)], req.user.farm_id))) {
+      return res.status(400).json({ error: PARENTS_ERROR });
+    }
+
     const cow = await prisma.cow.update({
-      where: { cow_id: Number(req.params.id) },
+      where: { cow_id: id },
       data: {
         tag,
         birth_date: birth,
         sex,
-        farm_id,
-        mother_id: mother_id ?? null,
-        father_id: father_id ?? null,
+        farm_id: req.user.farm_id,
+        mother_id: toInt(mother_id),
+        father_id: toInt(father_id),
         status,
       },
       include: cowInclude,
@@ -198,15 +249,27 @@ router.patch("/:id", async (req, res) => {
       return res.status(400).json({ error: "Invalid date format" });
     }
 
+    const id = toInt(req.params.id);
+    if (id === null) return res.status(400).json({ error: "Invalid cow id" });
+    const existing = await prisma.cow.findFirst({ where: { cow_id: id, farm_id: req.user.farm_id } });
+    if (!existing) return res.status(404).json({ error: "Cow not found" });
+    if (farm_id !== undefined && Number(farm_id) !== req.user.farm_id) {
+      return res.status(403).json({ error: "You cannot move a cow to another farm" });
+    }
+    // undefined = inchangé, null = effacé
+    const parent = (v) => (v === undefined ? undefined : toInt(v));
+    if (!(await allCowsInFarm([parent(mother_id), parent(father_id)].map((v) => v ?? null), req.user.farm_id))) {
+      return res.status(400).json({ error: PARENTS_ERROR });
+    }
+
     const cow = await prisma.cow.update({
-      where: { cow_id: Number(req.params.id) },
+      where: { cow_id: id },
       data: {
         tag,
         birth_date: birth,
         sex,
-        mother_id,
-        father_id,
-        farm_id,
+        mother_id: parent(mother_id),
+        father_id: parent(father_id),
         status, // undefined = inchangé
       },
       include: cowInclude,
@@ -221,9 +284,13 @@ router.patch("/:id", async (req, res) => {
 // DELETE /cow/:id - supprimer une vache
 router.delete("/:id", async (req, res) => {
   try {
-    await prisma.cow.delete({
-      where: { cow_id: Number(req.params.id) },
-    });
+    const id = toInt(req.params.id);
+    if (id === null) return res.status(400).json({ error: "Invalid cow id" });
+    // Seules les vaches de MA ferme peuvent être supprimées
+    const existing = await prisma.cow.findFirst({ where: { cow_id: id, farm_id: req.user.farm_id } });
+    if (!existing) return res.status(404).json({ error: "Cow not found" });
+
+    await prisma.cow.delete({ where: { cow_id: id } });
     res.status(204).send();
   } catch (err) {
     console.error(err);
