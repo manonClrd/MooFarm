@@ -62,6 +62,11 @@ export default function FarmHeader({ farmName }: { farmName?: string }) {
                   Calvings
                 </Link>
               </li>
+              <li>
+                <Link to="/activity" onClick={() => setOpen(false)}>
+                  Farm activity
+                </Link>
+              </li>
               {getRole() === "admin" && (
                 <li>
                   <Link to="/team" onClick={() => setOpen(false)}>

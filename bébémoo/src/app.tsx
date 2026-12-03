@@ -10,6 +10,7 @@ import Calvings from "./pages/Calving";
 import CalvingDetail from "./pages/CalvingDetail";
 import CalvingForm from "./pages/CalvingForm";
 import Team from "./pages/Team";
+import Activity from "./pages/Activity";
 
 function App() {
   return (
@@ -28,6 +29,7 @@ function App() {
         <Route path="/calvings/new" element={<CalvingForm />} />
         <Route path="/calvings/:id" element={<CalvingDetail />} />
         <Route path="/calvings/:id/edit" element={<CalvingForm />} />
+        <Route path="/activity" element={<Activity />} />
         <Route path="/team" element={<Team />} />
       </Routes>
     </BrowserRouter>

@@ -1,0 +1,29 @@
+/* farm activity page */
+.fd .fd-activity-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.fd .fd-act-title { font-size: 18px; margin: 28px 0 12px; }
+.fd .fd-act-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 4px 20px 20px; margin-top: 28px; }
+.fd .fd-act-card .fd-act-title { margin-top: 16px; }
+
+.fd .fd-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.fd .fd-stat {
+  display: flex; flex-direction: column; gap: 2px; padding: 14px 16px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+}
+.fd .fd-stat-label { font-size: 13px; color: var(--muted); }
+.fd .fd-stat-value { font-size: 28px; line-height: 1.2; color: var(--text); }
+.fd .fd-stat-hint { font-size: 12px; color: var(--muted); }
+.fd .fd-stat-good .fd-stat-value { color: var(--accent); }
+.fd .fd-stat-bad .fd-stat-value { color: var(--danger); }
+
+/* bars */
+.fd .fd-bars { display: flex; align-items: flex-end; gap: 6px; height: 200px; padding-top: 8px; }
+.fd .fd-bar-col { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 4px; }
+.fd .fd-bar-total { text-align: center; font-size: 12px; color: var(--muted); min-height: 14px; }
+.fd .fd-bar { display: flex; flex-direction: column; border-radius: 4px 4px 0 0; overflow: hidden; min-height: 0; }
+.fd .fd-bar-label { text-align: center; font-size: 12px; color: var(--muted); }
+.fd .fd-seg { min-height: 0; flex-basis: 0; }
+.fd .fd-seg-done { background: var(--accent); }
+.fd .fd-seg-aborted { background: var(--danger); }
+.fd .fd-seg-pregnant { background: var(--accent-soft); }
+.fd .fd-legend { display: flex; gap: 16px; flex-wrap: wrap; list-style: none; margin: 14px 0 0; padding: 0; font-size: 13px; color: var(--muted); }
+.fd .fd-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
